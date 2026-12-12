@@ -30,7 +30,7 @@ function Profile() {
 
     async function fetchProfile() {
       try {
-        const response = await fetch(`http://localhost:3000/users/${currentProfileId}/profile`);
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/users/${currentProfileId}/profile`);
         
         if (!response.ok) {
           throw new Error(response.status === 404 ? 'User not found' : 'Failed to load profile');

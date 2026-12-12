@@ -87,6 +87,7 @@ function Game() {
   async function handleSubmit(scoreToSubmit: number) {
 
     if (!user) {
+      setScore(scoreToSubmit);
       console.error('Create an account to submit scores!');
       return;
     }
@@ -97,13 +98,16 @@ function Game() {
 
       console.log('Submitting score:', user_id, scoreToSubmit);
 
-      const response = await fetch('http://localhost:3000/scores', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ user_id, score: scoreToSubmit })
-      });
+      const response = await fetch(
+          `${import.meta.env.VITE_API_URL}/scores`,
+          {
+              method: 'POST',
+              headers: {
+                  'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ user_id, score: scoreToSubmit })
+          }
+      );
 
       const data: { error?: string } = await response.json();
 
@@ -113,6 +117,8 @@ function Game() {
 
       console.log('Score successfully added:', data);
 
+      setScore(scoreToSubmit);
+
     } catch (error) {
       console.error('Error submitting score:', error);
     }
@@ -120,7 +126,6 @@ function Game() {
   
   const submitHandle = () => {
     const newScore = Math.floor(Math.random() * 500);
-    setScore(newScore);
     void handleSubmit(newScore);
   };
 
@@ -128,7 +133,7 @@ function Game() {
     <StrictMode>
       <Card content = "Daily Sound Design" />
       <button onClick={submitHandle}>
-        SUBMIT!
+        GENERATE a score and SUBMIT
       </button>
 
       <h2>Score: {score}</h2>

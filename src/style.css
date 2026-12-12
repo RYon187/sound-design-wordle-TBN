@@ -68,6 +68,11 @@ body {
     background-color: #222;
 }
 
+.leaderboard-card :link {
+    color: rgb(251, 236, 255);
+    text-decoration: none;
+}
+
 .nav-left {
     display: flex;
     align-items: center;

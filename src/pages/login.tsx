@@ -15,7 +15,7 @@ export const Login = () => {
 
     try {
       const response = await fetch(
-        `http://localhost:3000/users/login/${encodeURIComponent(email)}`
+        `${import.meta.env.VITE_API_URL}/users/login/${encodeURIComponent(email)}`
       );
 
       const data = await response.json();

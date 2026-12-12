@@ -25,7 +25,7 @@ function Users() {
         async function fetchUsers() {
             try {
                 const response = await fetch(
-                    'http://localhost:3000/users'
+                    `${import.meta.env.VITE_API_URL}/users`
                 );
 
                 if (!response.ok) {
@@ -47,7 +47,7 @@ function Users() {
     async function fetchTotalScore(userId: number) {
         try {
             const response = await fetch(
-                `http://localhost:3000/users/${userId}/total-score`
+                `${import.meta.env.VITE_API_URL}/users/${userId}/total-score`
             );
 
             if (!response.ok) {
@@ -72,7 +72,7 @@ function Users() {
         try {
             console.log('Submitting user:', username, email);
 
-            const response = await fetch('http://localhost:3000/users', {
+            const response = await fetch(`${import.meta.env.VITE_API_URL}/users`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -106,7 +106,7 @@ function Users() {
         
         try {
             const response = await fetch(
-                `http://localhost:3000/users/${id}`,
+                `${import.meta.env.VITE_API_URL}/users/${id}`,
                 {
                     method: 'DELETE'
                 }
@@ -129,7 +129,7 @@ function Users() {
     async function handleUpdate(id: number) {
         try {
             const response = await fetch(
-                `http://localhost:3000/users/${id}`,
+                `${import.meta.env.VITE_API_URL}/users/${id}`,
                 {
                     method: 'PUT',
                     headers: {

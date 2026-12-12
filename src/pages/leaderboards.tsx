@@ -2,7 +2,7 @@ import React from "react";
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import '../style.css'
+import '../style.css';
 
 interface TotalScoreInfo {
   user_id: number,
@@ -19,7 +19,7 @@ interface DailyScoreInfo {
 
 function TotalScoreCard({ scoreInfo }: { scoreInfo: TotalScoreInfo }) {
   return (
-    <div>
+    <div className="leaderboard-card">
       <Link to={`/profile/${scoreInfo.user_id}`}>{scoreInfo.username}</Link>
       {' has scored '}{scoreInfo.total_score} over {scoreInfo.num_submissions} submissions
     </div>
@@ -28,7 +28,7 @@ function TotalScoreCard({ scoreInfo }: { scoreInfo: TotalScoreInfo }) {
 
 function DailyScoreCard({ scoreInfo }: { scoreInfo: DailyScoreInfo }) {
   return (
-    <div>
+    <div className="leaderboard-card">
       <Link to={`/profile/${scoreInfo.user_id}`}>{scoreInfo.username}</Link>
       {' scored '}{scoreInfo.score} today
     </div>
@@ -44,7 +44,7 @@ function AllLeaderboard() {
     async function fetchAllScores() {
       try {
         const response = await fetch(
-          'http://localhost:3000/scores'
+          `${import.meta.env.VITE_API_URL}/scores`
         );
 
         if (!response.ok) {
@@ -82,7 +82,7 @@ function DailyLeaderboard() {
     async function fetchAllScores() {
       try {
         const response = await fetch(
-          'http://localhost:3000/scores/today'
+          `${import.meta.env.VITE_API_URL}/scores/today`
         );
 
         if (!response.ok) {

@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import pool from './db.js';
 
-// run with 'node server.js'
+// run with 'node start'
 // link: http://localhost:3000/users
 
 // server tech stack: react/ts -> nodejs -> express -> postgreSQL
@@ -13,32 +13,19 @@ import pool from './db.js';
 // - Postgres: 5432
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(cors());         // cross-origin requests
 app.use(express.json()); // permit express to accept json data
 
 // endpoints. Result (res) is what is returned (res.send(), res.json(), res.status())
 app.get('/', (req, res) => {
-    res.send('Backend server is running!');
+    res.send('Backend server is running');
 });
 
-app.get('/CS348_app_db', async (req, res) => {
-    try {
-        const result = await pool.query('SELECT NOW()');
 
-        res.json({
-            message: 'Successfully connected to PostgreSQL!',
-            time: result.rows[0].now
-        });
+// ==== [ USER QUERIES ] ==== //
 
-    } catch (error) {
-        console.error('Database error:', error.message);
-        res.status(500).json({
-            error: 'Database connection failed'
-        });
-    }
-});
 
 // GET users 
 app.get('/users', async (req, res) => {
@@ -343,5 +330,5 @@ app.post('/scores', async (req, res) => {
 
 
 app.listen(PORT, () => {
-    console.log(`Server running at http://localhost:${PORT}`);
+    console.log(`Server running on port ${PORT}`);
 });

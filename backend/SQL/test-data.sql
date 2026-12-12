@@ -2,14 +2,14 @@
 
 BEGIN;
 
-INSERT INTO "users" (username, email) 
+INSERT INTO "users" (auth_user_id, username, email) 
 VALUES 
-	('Ryan', 'ryan@email.com'),
-	('Jo', 'jo@email.com'),
-	('Aahan', 'aahan@email.com'),
-	('Abhinav', 'abh@email.com'),
-	('Fred', 'fred@email.com'),
-	('Jeff', 'Jeff@email.com')
+	(0, 'Ryan', 'ryan@email.com'),
+	(1, 'Jo', 'jo@email.com'),
+	(2, 'Aahan', 'aahan@email.com'),
+	(3, 'Abhinav', 'abh@email.com'),
+	(4, 'Fred', 'fred@email.com'),
+	(5, 'Jeff', 'Jeff@email.com')
 ON CONFLICT (username) 
 DO NOTHING;
 

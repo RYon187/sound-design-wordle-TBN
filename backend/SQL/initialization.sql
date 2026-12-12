@@ -3,6 +3,7 @@ BEGIN;
 CREATE TABLE "users" (
   "user_id" SERIAL PRIMARY KEY,
   "username" varchar(15) UNIQUE NOT NULL,
+  "auth_user_id" UNIQUE integer NOT NULL,
   "email" varchar UNIQUE NOT NULL,
   "creation_date" timestamptz DEFAULT CURRENT_TIMESTAMP
 );
@@ -28,14 +29,14 @@ CREATE TABLE "scores" (
   "score_id" SERIAL PRIMARY KEY,
   "user_id" integer NOT NULL,
   "submission_date" date DEFAULT CURRENT_DATE,
-  "score" integer CHECK (score >= 0)
+  "score" integer NOT NULL CHECK (score >= 0)
 );
 
 CREATE TABLE "scheduled_audio" (
   "scheduled_date" date PRIMARY KEY DEFAULT CURRENT_DATE,
   "link" varchar NOT NULL,
   "uploaded_by" integer,
-  "created_on" date DEFAULT CURRENT_TIMESTAMP
+  "created_on" timestamptz DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE "user_displayed_medals" (
@@ -65,6 +66,11 @@ CREATE TABLE "user_medal_counts" (
 );
 
 CREATE UNIQUE INDEX ON "scores" ("user_id", "submission_date");
+
+-- ALTER TABLE "users"
+--   ADD FOREIGN KEY ("user_auth_id")
+--   REFERENCES "user" ("id")
+--   DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "user_settings" 
 	ADD FOREIGN KEY ("theme_id") 
@@ -119,5 +125,20 @@ ALTER TABLE "admins"
 	REFERENCES "users" ("user_id") 
 	ON DELETE CASCADE 
 	DEFERRABLE INITIALLY IMMEDIATE;
+
+
+-- functions
+
+  CREATE OR REPLACE FUNCTION public.get_user_total_score(
+    p_user_id integer)
+      RETURNS bigint
+      LANGUAGE 'sql'
+      VOLATILE PARALLEL UNSAFE
+  AS $BODY$
+      SELECT 
+        COALESCE(SUM(score), 0)
+      FROM scores
+      WHERE user_id = p_user_id;
+  $BODY$;
 
 COMMIT;

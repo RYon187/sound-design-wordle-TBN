@@ -3,7 +3,7 @@ BEGIN;
 CREATE TABLE "users" (
   "user_id" SERIAL PRIMARY KEY,
   "username" varchar(15) UNIQUE NOT NULL,
-  "auth_user_id" UNIQUE integer NOT NULL,
+  "auth_user_id" text UNIQUE,
   "email" varchar UNIQUE NOT NULL,
   "creation_date" timestamptz DEFAULT CURRENT_TIMESTAMP
 );

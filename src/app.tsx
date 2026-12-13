@@ -14,9 +14,15 @@ import Dev from './pages/dev'
 import { Navigate, Outlet } from 'react-router-dom';
 
 export const ProtectedRoute = () => {
-  const { user } = useAuth();
+  const { authUser, loading } = useAuth();
 
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
+  if (loading) {
+    return <p>Checking authentication...</p>;
+  }
+
+  return authUser
+    ? <Outlet />
+    : <Navigate to="/login" replace />;
 };
 
 function App() {

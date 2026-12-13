@@ -1,4 +1,17 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+
+import React, {
+  createContext,
+  useContext,
+  type ReactNode,
+} from "react";
+
+import { authClient } from "./auth";
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name?: string;
+}
 
 export interface User {
   id: number;
@@ -8,10 +21,10 @@ export interface User {
 }
 
 interface AuthContextType {
+  authUser: AuthUser | null;
   user: User | null;
   loading: boolean;
-  login: (userData: User) => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -21,43 +34,45 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider = ({ children }: AuthProviderProps) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const {
+    data: session,
+    isPending,
+  } = authClient.useSession();
 
-  useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser) as User);
-      } catch (error) {
-        console.error("Failed to parse stored user", error);
-        localStorage.removeItem('user');
+  const authUser: AuthUser | null = session?.user
+    ? {
+        id: session.user.id,
+        email: session.user.email,
+        name: session.user.name,
       }
-    }
-    setLoading(false);
-  }, []);
+    : null;
 
-  const login = (userData: User) => {
-    setUser(userData);
-    localStorage.setItem('user', JSON.stringify(userData));
-  };
+  const user: User | null = null;
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('user');
+  const logout = async () => {
+    await authClient.signOut();
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading }}>
-      {!loading && children}
+    <AuthContext.Provider
+      value={{
+        authUser,
+        user,
+        loading: isPending,
+        logout,
+      }}
+    >
+      {children}
     </AuthContext.Provider>
   );
 };
 
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
+
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
+
   return context;
 };

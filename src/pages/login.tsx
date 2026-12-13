@@ -1,49 +1,68 @@
-import React, { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth, User } from '../auth_context';
+
+import React, { FormEvent, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { authClient } from "../auth";
+import { useAuth } from "../auth_context";
 
 export const Login = () => {
-  const { login } = useAuth();
+  const { authUser, loading } = useAuth();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    setError("");
+    setMessage("");
+    setIsSubmitting(true);
+
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_API_URL}/users/login/${encodeURIComponent(email)}`
-      );
+      const { error } = await authClient.signIn.magicLink({
+        email,
+        callbackURL: window.location.origin + "/",
+      });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Login Failed. Is the email correct?');
+      if (error) {
+        throw new Error(error.message || "Failed to send magic link");
       }
 
-      const user: User = {
-        id: data.user_id,
-        username: data.username,
-        email: data.email
-      };
-
-      login(user);
-      navigate('/');
-
-    } catch (error) {
-      console.error('Error logging in user:', error);
-      setError(error instanceof Error ? error.message : 'Login failed');
+      setMessage(
+        "Check your email! We've sent you a sign-in link."
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Sign-in failed"
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
+  if (loading) {
+    return <p>Checking authentication...</p>;
+  }
+
+  if (authUser) {
+    return (
+      <div>
+        <p>You're signed in as {authUser.email}.</p>
+        <button onClick={() => navigate("/")}>
+          Continue
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div style={{ maxWidth: '400px', margin: '2rem auto' }}>
+    <div style={{ maxWidth: "400px", margin: "2rem auto" }}>
       <h2>Sign In</h2>
-      
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+
+      {error && <p style={{ color: "red" }}>{error}</p>}
+      {message && <p>{message}</p>}
 
       <form onSubmit={handleSubmit}>
         <div>
@@ -58,7 +77,7 @@ export const Login = () => {
         </div>
 
         <button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Logging in...' : 'Login'}
+          {isSubmitting ? "Sending..." : "Send Magic Link"}
         </button>
       </form>
     </div>

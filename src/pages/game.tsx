@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { StrictMode, useCallback, useRef, type CSSProperties } from 'react'
-import { AuthProvider, useAuth } from '../auth_context';
+import { useAuth } from '../auth_context';
 
 import '../style.css'
 

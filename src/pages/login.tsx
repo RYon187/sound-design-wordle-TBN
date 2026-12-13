@@ -22,17 +22,14 @@ export const Login = () => {
 
     try {
 
-      const callbackURL = "/";
+      const callbackURL = window.location.origin + "/";
+
+      console.log("Magic link callback URL:", callbackURL);
 
       const { error } = await authClient.signIn.magicLink({
         email,
-        callbackURL,
+        callbackURL: callbackURL,
       });
-
-      // const { error } = await authClient.signIn.magicLink({
-      //   email,
-      //   callbackURL: window.location.origin + "/",
-      // });
 
       if (error) {
         throw new Error(error.message || "Failed to send magic link");

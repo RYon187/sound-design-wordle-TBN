@@ -21,6 +21,16 @@ export const Login = () => {
     setIsSubmitting(true);
 
     try {
+
+      const callbackURL = window.location.origin + "/";
+
+      console.log("Magic link callback URL:", callbackURL);
+
+      const result = await authClient.signIn.magicLink({
+        email,
+        callbackURL,
+      });
+
       const { error } = await authClient.signIn.magicLink({
         email,
         callbackURL: window.location.origin + "/",

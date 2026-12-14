@@ -1,6 +1,10 @@
+
 import React, {
   createContext,
   useContext,
+  useCallback,
+  useEffect,
+  useState,
   type ReactNode,
 } from "react";
 
@@ -23,6 +27,8 @@ interface AuthContextType {
   authUser: AuthUser | null;
   user: User | null;
   loading: boolean;
+  profileError: string | null;
+  refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -32,11 +38,17 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 export const AuthProvider = ({ children }: AuthProviderProps) => {
   const {
     data: session,
     isPending,
   } = authClient.useSession();
+
+  const [user, setUser] = useState<User | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   const authUser: AuthUser | null = session?.user
     ? {
@@ -46,10 +58,68 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       }
     : null;
 
-  const user: User | null = null;
+  // Fetch the game profile belonging to the authenticated Neon user.
+  const refreshUser = useCallback(async () => {
+    const token = session?.session?.token;
+
+    if (!token) {
+      setUser(null);
+      setProfileError(null);
+      return;
+    }
+
+    setProfileLoading(true);
+    setProfileError(null);
+
+    try {
+      const response = await fetch(`${API_URL}/users/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (response.status === 404) {
+        // Signed in, but no game profile has been created yet.
+        setUser(null);
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch game profile");
+      }
+
+      const profile: User = await response.json();
+      setUser(profile);
+    } catch (error) {
+      console.error("Error loading game profile:", error);
+      setUser(null);
+      setProfileError(
+        error instanceof Error
+          ? error.message
+          : "Failed to load game profile"
+      );
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [session?.session?.token]);
+
+  // Fetch the profile whenever the authenticated session changes.
+  useEffect(() => {
+    if (isPending) return;
+
+    if (!session?.user) {
+      setUser(null);
+      setProfileError(null);
+      return;
+    }
+
+    void refreshUser();
+  }, [isPending, session?.user?.id, refreshUser]);
 
   const logout = async () => {
     await authClient.signOut();
+    setUser(null);
+    setProfileError(null);
   };
 
   return (
@@ -57,7 +127,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       value={{
         authUser,
         user,
-        loading: isPending,
+        loading: isPending || profileLoading,
+        profileError,
+        refreshUser,
         logout,
       }}
     >

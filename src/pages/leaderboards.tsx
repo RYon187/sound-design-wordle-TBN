@@ -1,6 +1,7 @@
 import React from "react";
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { WigglyText } from '../wiggly_text';
 
 import '../style.css';
 
@@ -17,20 +18,38 @@ interface DailyScoreInfo {
   score: number
 }
 
-function TotalScoreCard({ scoreInfo }: { scoreInfo: TotalScoreInfo }) {
+function TotalScoreCard({ scoreInfo, rank, animationDelay }: { scoreInfo: TotalScoreInfo; rank: number; animationDelay: string }) {
   return (
-    <div className="leaderboard-card">
-      <Link to={`/profile/${scoreInfo.user_id}`}>{scoreInfo.username}</Link>
-      {' has scored '}{scoreInfo.total_score} over {scoreInfo.num_submissions} submissions
+    <div className="leaderboard-card" style={{ animationDelay }}>
+      <div className="leaderboard-card-user">
+        <h1 className="leaderboard-rank">{rank}.</h1>
+        <Link to={`/profile/${scoreInfo.user_id}`}>
+          <h1>{scoreInfo.username}</h1>
+        </Link>
+      </div>
+      <h2>
+        {' has scored '}
+        <span className="leaderboard-score">{scoreInfo.total_score}</span>
+        {' over '}{scoreInfo.num_submissions} submissions
+      </h2>
     </div>
   );
 }
 
-function DailyScoreCard({ scoreInfo }: { scoreInfo: DailyScoreInfo }) {
+function DailyScoreCard({ scoreInfo, rank, animationDelay, className }: { scoreInfo: DailyScoreInfo; rank: number; animationDelay: string; className: string }) {
   return (
-    <div className="leaderboard-card">
-      <Link to={`/profile/${scoreInfo.user_id}`}>{scoreInfo.username}</Link>
-      {' scored '}{scoreInfo.score} today
+    <div className={className} style={{ animationDelay }}>
+      <div className="leaderboard-card-user">
+        <h1 className="leaderboard-rank">{rank}.</h1>
+        <Link to={`/profile/${scoreInfo.user_id}`}>
+          <h1>{scoreInfo.username}</h1>
+        </Link>
+      </div>
+      <h2>
+        {' scored '}
+        <span className="leaderboard-score">{scoreInfo.score}</span>
+        {' today'}
+      </h2>
     </div>
   );
 }
@@ -63,10 +82,10 @@ function AllLeaderboard() {
   }, []);
 
   return (
-    <div>
-      {totalScores.map(score => (
+    <div className="leaderboard">
+      {totalScores.map((score, index) => (
         <div key={score.user_id}>
-          <TotalScoreCard scoreInfo={score} />
+          <TotalScoreCard scoreInfo={score} rank={index + 1} animationDelay={`${index * 0.1}s`} />
         </div>
       ))}
     </div>
@@ -75,7 +94,7 @@ function AllLeaderboard() {
 
 // Leaderboard for TODAY'S scores
 function DailyLeaderboard() {
-  const [dailyScores, setScores] = useState<DailyScoreInfo[]>([]);
+  const [dailyScores, setScores] = useState<DailyScoreInfo[] | null>(null);
 
   // Retrieve ALL total scores per user from the database 
   useEffect(() => {
@@ -101,10 +120,20 @@ function DailyLeaderboard() {
   }, []);
 
   return (
-    <div>
-      {dailyScores.map((score, index) => (
+    <div className="leaderboard leaderboard-today">
+      {dailyScores?.length === 0 && (
+        <div className="leaderboard-empty">
+          <h2>No Submitted Scores Today</h2>
+        </div>
+      )}
+      {dailyScores?.map((score, index) => (
         <div key={`${score.user_id}-${index}`}>
-          <DailyScoreCard scoreInfo={score} />
+          <DailyScoreCard
+            scoreInfo={score}
+            rank={index + 1}
+            animationDelay={`${index * 0.2}s`}
+            className={index === 0 ? "leaderboard-card leaderboard-card-top-daily" : "leaderboard-card"}
+          />
         </div>
       ))}
     </div>
@@ -113,11 +142,11 @@ function DailyLeaderboard() {
 
 function Leaderboards() {
   return (
-    <main>
-      <h1>Leaderboards</h1>
-      <h2>Today:</h2>
+    <main className = "leaderboard-page">
+      <WigglyText text = { "LEADERBOARDS" } offset = { 0 }/>
+      <h2>TODAY'S SCORES</h2>
       <DailyLeaderboard />
-      <h2>Total:</h2>
+      <h2>OVERALL SCORES</h2>
       <AllLeaderboard />
     </main>
   );

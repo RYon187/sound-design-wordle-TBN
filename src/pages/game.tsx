@@ -1,45 +1,12 @@
-import React, { useState } from "react";
-import { StrictMode, useCallback, useRef, type CSSProperties } from 'react'
-import { useAuth } from '../auth_context';
+import { StrictMode, useRef, useState, type ChangeEvent } from 'react';
+import { WigglyText } from '../wiggly_text';
+import { AudioPlayer } from '../audio/audio_player';
+import testAudioUrl from '../audio/test_audio.wav';
 
 import '../style.css'
 
-interface AudioProps {
-  path: string
-}
-
 interface CardProps {
   content: string
-}
-
-interface WigglyTextProps {
-  text: string,
-  offset: number
-}
-
-function FormatWigglyChars(char: string, index: number) {
-
-  const indexObj = { '--i': index };
-
-  return (
-    <span
-      key={`${char}-${index}`}
-      style = {indexObj as CSSProperties}
-      className = {char == " " ? "space" : ""}
-    >
-      { char }
-    </span>
-  )
-}
-
-function WigglyText({ text, offset } : WigglyTextProps) {
-  return (
-    <h1 className = "wiggly-container">
-      {text.split("").map((char, index) => (
-        FormatWigglyChars(char, index + offset)
-      ))}
-    </h1>
-  );
 }
 
 export function Card({ content }: CardProps) {
@@ -50,93 +17,69 @@ export function Card({ content }: CardProps) {
   );
 }
 
-function AudioComponent({ path }: AudioProps) {
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const buttonRef = useRef<HTMLButtonElement | null>(null)
-
-  const handleAudio = useCallback(() => {
-    const audio = audioRef.current
-    const button = buttonRef.current
-
-    if (!audio || !button) return
-
-    if (audio.paused) {
-      void audio.play()
-      button.textContent = 'Pause'
-    } else {
-      audio.pause()
-      button.textContent = 'Play'
-    }
-  }, [])
-
+function SubmissionScorePanel({ score }: { score: number }) {
   return (
-    <div className = "audio-component">
-      <audio ref={audioRef} id = "audio" src = { path }></audio>
-      <button ref={buttonRef} id = "ctrl-button" onClick={handleAudio}>Play / Pause</button>
-    </div>
+    <section className="submission-score-panel" aria-live="polite">
+      <span>Your submission score</span>
+      <strong>{score}</strong>
+    </section>
   );
 }
 
 function Game() {
-
-  const { user } = useAuth();
-
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [score, setScore] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
-  // Submit a score to Postgres
-  async function handleSubmit(scoreToSubmit: number) {
+  const handleFileSelection = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
 
-    if (!user) {
-      setScore(scoreToSubmit);
-      console.error('Create an account to submit scores!');
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (extension !== 'wav' && extension !== 'mp3') {
+      setUploadError('Choose a .wav or .mp3 file.');
+      event.currentTarget.value = '';
       return;
     }
 
-    try {
-
-      const user_id: number = user.id;
-
-      console.log('Submitting score:', user_id, scoreToSubmit);
-
-      const response = await fetch(
-          `${import.meta.env.VITE_API_URL}/scores`,
-          {
-              method: 'POST',
-              headers: {
-                  'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({ user_id, score: scoreToSubmit })
-          }
-      );
-
-      const data: { error?: string } = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to submit score');
-      }
-
-      console.log('Score successfully added:', data);
-
-      setScore(scoreToSubmit);
-
-    } catch (error) {
-      console.error('Error submitting score:', error);
-    }
-  }
-  
-  const submitHandle = () => {
-    const newScore = Math.floor(Math.random() * 500);
-    void handleSubmit(newScore);
+    setUploadError(null);
+    setScore(Math.floor(Math.random() * 500));
   };
 
   return (
     <StrictMode>
-      <Card content = "Daily Sound Design" />
-      <button onClick={submitHandle}>
-        GENERATE a score and SUBMIT
-      </button>
-
-      <h2>Score: {score}</h2>
+      <main className = "game-page">
+        <Card content = "SOUND DESIGNDLE" />
+        <AudioPlayer src={testAudioUrl} />
+        <a
+          className="download-sound-button"
+          href={testAudioUrl}
+          download="test_audio.wav"
+        >
+          DOWNLOAD SOUND
+        </a>
+        {score === null ? (
+          <>
+            <input
+              ref={fileInputRef}
+              className="submission-file-input"
+              type="file"
+              accept=".wav,.mp3,audio/wav,audio/x-wav,audio/mpeg"
+              onChange={handleFileSelection}
+            />
+            <button
+              className="upload-submission-button"
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              UPLOAD SUBMISSION
+            </button>
+            {uploadError && <p className="upload-submission-error" role="alert">{uploadError}</p>}
+          </>
+        ) : (
+          <SubmissionScorePanel score={score} />
+        )}
+      </main>
     </StrictMode>
   );
 }

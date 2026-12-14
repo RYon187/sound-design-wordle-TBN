@@ -141,4 +141,74 @@ ALTER TABLE "admins"
       WHERE user_id = p_user_id;
   $BODY$;
 
+CREATE OR REPLACE FUNCTION public.create_user_profile(
+    p_auth_user_id TEXT,
+    p_email TEXT,
+    p_username VARCHAR(15)
+)
+RETURNS TABLE (
+    user_id INTEGER,
+    username VARCHAR(15),
+    email VARCHAR
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Validate input
+    IF p_auth_user_id IS NULL OR p_auth_user_id = ''
+       OR p_email IS NULL OR p_email = ''
+       OR p_username IS NULL OR LENGTH(TRIM(p_username)) = 0
+    THEN
+        RAISE EXCEPTION 'Missing required profile information';
+    END IF;
+
+    IF LENGTH(TRIM(p_username)) > 15 THEN
+        RAISE EXCEPTION 'Username exceeds 15-character limit';
+    END IF;
+
+    -- Return existing profile if this Auth identity is already linked
+    RETURN QUERY
+    SELECT u.user_id, u.username, u.email
+    FROM public.users u
+    WHERE u.auth_user_id = p_auth_user_id;
+
+    IF FOUND THEN
+        RETURN;
+    END IF;
+
+    -- Prevent duplicate email or username
+    IF EXISTS (
+        SELECT 1 FROM public.users u
+        WHERE u.email = p_email
+    ) THEN
+        RAISE EXCEPTION 'An account with this email already exists';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM public.users u
+        WHERE u.username = TRIM(p_username)
+    ) THEN
+        RAISE EXCEPTION 'Username is already taken';
+    END IF;
+
+    -- Create the game profile
+    RETURN QUERY
+    INSERT INTO public.users (
+        auth_user_id,
+        email,
+        username
+    )
+    VALUES (
+        p_auth_user_id,
+        p_email,
+        TRIM(p_username)
+    )
+    RETURNING
+        public.users.user_id,
+        public.users.username,
+        public.users.email;
+END;
+$$;
+
+
 COMMIT;

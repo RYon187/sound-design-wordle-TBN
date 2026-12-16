@@ -13,11 +13,20 @@ interface User {
     created_at: string;
 }
 
+interface DailyScoreStats {
+    submitted_scores: string;
+    average_score: string | null;
+    highest_score: number | null;
+}
+
 function Users() {
     const [users, setUsers] = useState<User[]>([]);
 
     const [username, setUsername] = useState<string>('');
     const [email, setEmail] = useState<string>('');
+    const [statsDate, setStatsDate] = useState<string>('');
+    const [dailyStats, setDailyStats] = useState<DailyScoreStats | null>(null);
+    const [statsError, setStatsError] = useState<string>('');
 
     const [editingId, setEditingId] = useState<number | null>(null);
     const [editedUsername, setEditedUsername] = useState<string>('');   
@@ -46,6 +55,29 @@ function Users() {
 
         fetchUsers();
     }, []);
+
+    async function handleStatsSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setStatsError('');
+        setDailyStats(null);
+
+        try {
+            const response = await fetch(
+                `${import.meta.env.VITE_API_URL}/scores/today/stats?date=${encodeURIComponent(statsDate)}`
+            );
+
+            if (!response.ok) {
+                throw new Error('Failed to fetch score stats');
+            }
+
+            const data: DailyScoreStats = await response.json();
+            setDailyStats(data);
+        } catch (error) {
+            setStatsError(
+                error instanceof Error ? error.message : 'Failed to fetch score stats'
+            );
+        }
+    }
 
     // get a users total score
     async function fetchTotalScore(userId: number) {
@@ -187,6 +219,33 @@ function Users() {
 
     return (
         <div>
+            <section>
+                <h2>Score Stats by Date</h2>
+                <form onSubmit={handleStatsSubmit}>
+                    <label htmlFor="stats-date">Date</label>
+                    <input
+                        id="stats-date"
+                        type="date"
+                        value={statsDate}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                            setStatsDate(event.target.value)
+                        }
+                        required
+                    />
+                    <button type="submit">Get Stats</button>
+                </form>
+
+                {statsError && <p role="alert">{statsError}</p>}
+
+                {dailyStats && (
+                    <div aria-live="polite">
+                        <p>Submitted scores: {dailyStats.submitted_scores}</p>
+                        <p>Average score: {dailyStats.average_score ?? 'N/A'}</p>
+                        <p>Highest score: {dailyStats.highest_score ?? 'N/A'}</p>
+                    </div>
+                )}
+            </section>
+
             <h1>Users</h1>
 
             {/* User creation form */}

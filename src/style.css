@@ -17,10 +17,39 @@ body {
 }
 
 .game-page {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 1rem;
+}
+
+.game-page::before {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: url("/music-note-pattern.svg");
+    background-repeat: repeat;
+    background-size: 180px 180px;
+    animation: music-note-drift 60s linear infinite;
+    content: "";
+    pointer-events: none;
+}
+
+@keyframes music-note-drift {
+    from {
+        background-position: 0 0;
+    }
+    to {
+        background-position: -180px 180px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .game-page::before {
+        animation: none;
+    }
 }
 
 .audio-player {

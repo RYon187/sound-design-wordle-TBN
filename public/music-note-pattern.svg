@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <g fill="#0d1010" font-family="Segoe UI Symbol, Arial, sans-serif" font-size="40" text-anchor="middle" dominant-baseline="central">
+    <text x="45" y="45">&#9834;</text>
+    <text x="135" y="45">&#9835;</text>
+    <text x="45" y="135">&#9836;</text>
+    <text x="135" y="135">&#9833;</text>
+  </g>
+</svg>

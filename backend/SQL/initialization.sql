@@ -168,7 +168,7 @@ BEGIN
 
     -- Return existing profile if this Auth identity is already linked
     RETURN QUERY
-    SELECT u.user_id, u.username, u.email
+      SELECT u.user_id, u.username, u.email
     FROM public.users u
     WHERE u.auth_user_id = p_auth_user_id;
 
@@ -210,5 +210,20 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.get_day_stats(p_date date)
+RETURNS TABLE(
+    submitted_scores bigint,
+    average_score numeric(10,2),
+    highest_score integer
+)
+LANGUAGE sql
+AS $$
+    SELECT
+        COUNT(*)                        AS submitted_scores,
+        ROUND(AVG(score)::numeric, 2)   AS average_score,
+        MAX(score)                      AS highest_score
+    FROM public.scores
+    WHERE submission_date = p_date;
+$$;
 
 COMMIT;

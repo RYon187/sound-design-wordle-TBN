@@ -625,6 +625,37 @@ app.get('/scores/today', async (req, res) => {
     }
 });
 
+// get score stats for a date
+app.get('/scores/today/stats', async (req, res) => {
+    const date = req.query.date;
+
+    if (
+        typeof date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        Number.isNaN(Date.parse(`${date}T00:00:00.000Z`)) ||
+        new Date(`${date}T00:00:00.000Z`).toISOString().slice(0, 10) !== date
+    ) {
+        return res.status(400).json({
+            error: 'A valid date in YYYY-MM-DD format is required'
+        });
+    }
+
+    try {
+        const result = await pool.query(
+            'SELECT * FROM public.get_day_stats($1::date)',
+            [date]
+        );
+
+        res.json(result.rows[0]);
+
+    } catch (error) {
+        console.error('Error fetching score stats:', error.message);
+        res.status(500).json({
+            error: 'Failed to retrieve score stats'
+        });
+    }
+});
+
 // POST a score
 
 app.post('/scores', requireAuth, async (req, res) => {

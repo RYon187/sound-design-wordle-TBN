@@ -1,33 +1,85 @@
-/*
+import decodeAudio from './audio_decoder';
+import {
+  calculateDurationSimilarity,
+  calculatePitchSimilarity,
+  calculateWaveformSimilarity,
+  estimatePitch,
+  prepareAudio,
+  type AudioProcessingOptions,
+  type AudioSimilarityScores,
+} from './similarity';
 
-Handles the pipeline that ultimately computes a similarity score between a user uploaded sample and the reference audio
+export type { AudioSimilarityScores } from './similarity';
 
-Stages (in order):
+const CUMULATIVE_SCORE_SCALE = 1000;
+const CUMULATIVE_SCORE_WEIGHTS = {
+  duration: 0.2,
+  pitch: 0.3,
+  waveform: 0.5,
+};
 
-1 --- Extraction ---
+export const AUDIO_PIPELINE_OPTIONS: AudioProcessingOptions = {
+  silenceRmsThreshold: 0.015,
+  silenceWindowMilliseconds: 20,
+  pitchFrameSize: 4096,
+  pitchFrameCount: 8,
+  minimumPitchHz: 60,
+  maximumPitchHz: 1000,
+  minimumPitchAutocorrelation: 0.25,
+  waveformSampleCount: 512,
+  waveformMaximumShiftRatio: 0.03,
+};
 
-- Pitch measurements
-- RMS amplitude measurements
-- Duration
-- MFCC coefficients
-- Waveform samples
+export interface AudioPipelineResult extends AudioSimilarityScores {
+  cumulativeScore: number;
+}
 
-2 --- Adjustments/Alignments ---
+export async function runAudioPipeline(
+  referenceAudioUrl: string,
+  submittedAudio: Blob
+): Promise<AudioPipelineResult> {
+  const referenceResponse = await fetch(referenceAudioUrl);
+  if (!referenceResponse.ok) {
+    throw new Error(`Failed to load reference audio (${referenceResponse.status})`);
+  }
 
-- Normalization
-- Calculate offset for maximal overlap 
+  const [referenceBlob, submittedBuffer] = await Promise.all([
+    referenceResponse.blob(),
+    decodeAudio(submittedAudio),
+  ]);
+  const referenceBuffer = await decodeAudio(referenceBlob);
+  const reference = prepareAudio(referenceBuffer, AUDIO_PIPELINE_OPTIONS);
+  const submission = prepareAudio(submittedBuffer, AUDIO_PIPELINE_OPTIONS);
 
-3 --- Similarity Calculations ---
+  const referencePitch = estimatePitch(reference, AUDIO_PIPELINE_OPTIONS);
+  const submittedPitch = estimatePitch(submission, AUDIO_PIPELINE_OPTIONS);
 
-- Pitch similarity
-- Duration similarity
-- Spectral similarity
-- Waveform similarity
+  const scores = {
+    duration: calculateDurationSimilarity(reference, submission),
+    pitch: calculatePitchSimilarity(
+      referencePitch,
+      submittedPitch,
+      AUDIO_PIPELINE_OPTIONS.minimumPitchHz,
+      AUDIO_PIPELINE_OPTIONS.maximumPitchHz
+    ),
+    waveform: calculateWaveformSimilarity(
+      reference.samples,
+      submission.samples,
+      AUDIO_PIPELINE_OPTIONS.waveformSampleCount,
+      AUDIO_PIPELINE_OPTIONS.waveformMaximumShiftRatio
+    ),
+  };
 
-4 --- Weighted Average ---
+  return {
+    ...scores,
+    cumulativeScore: calculateCumulativeScore(scores),
+  };
+}
 
-- Compute weighted average with predetermined coefficients
-
-5 --- Return Value ---
-
-*/
+export function calculateCumulativeScore(scores: AudioSimilarityScores): number {
+  return CUMULATIVE_SCORE_SCALE * (
+    CUMULATIVE_SCORE_WEIGHTS.duration * scores.duration +
+    CUMULATIVE_SCORE_WEIGHTS.pitch * scores.pitch +
+    CUMULATIVE_SCORE_WEIGHTS.waveform * scores.waveform
+  );
+}

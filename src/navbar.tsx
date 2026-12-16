@@ -20,7 +20,7 @@ export const Navbar = () => {
         <Link to="/">Game</Link>
         <Link to="/leaderboards">Leaderboards</Link>
 
-        {authUser && (
+        {authUser && user?.isAdmin && (
           <Link to="/dev">Dev</Link>
         )}
       </div>

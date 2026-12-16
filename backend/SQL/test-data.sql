@@ -16,13 +16,24 @@ DO NOTHING;
 INSERT INTO "admins" (user_id) 
 VALUES (1);
 
-INSERT INTO "themes" (name, primary_color, secondary_color) 
+INSERT INTO "themes" (
+	name,
+	background_color,
+	background_color_secondary,
+	primary_text,
+	primary_text_link
+)
 VALUES 
-	('Light', DEFAULT, DEFAULT),
-	('Dark', '#dde8ed', '#42595e'),
-	('Funky', '#bf4990', '#5fde83')
+	('Midnight', '#131616', '#352335', '#F8BFFF', '#FF8FBE'),
+	('Ocean', '#071D2B', '#123B4A', '#D9F5FF', '#58D6C6'),
+	('Forest', '#10231A', '#1B3A2A', '#E1F7E7', '#98E0A1'),
+	('Sunset', '#2A1624', '#4A263B', '#FFE3D2', '#FF9A76')
 ON CONFLICT (name) 
-DO NOTHING;
+DO UPDATE SET
+	background_color = EXCLUDED.background_color,
+	background_color_secondary = EXCLUDED.background_color_secondary,
+	primary_text = EXCLUDED.primary_text,
+	primary_text_link = EXCLUDED.primary_text_link;
 
 INSERT INTO "user_settings" (user_id, theme_id, email_opt_in) 
 VALUES 
@@ -35,20 +46,20 @@ VALUES
 ON CONFLICT (user_id) 
 DO NOTHING;
 
-INSERT INTO "medals" (name, description) 
+INSERT INTO "medals" (name, description, color, minimum_score, maximum_score)
 VALUES 
-	('Trash', 'Awarded to scores of 0... Are you even trying?'),
-	('Meh', 'Awarded to scores of 1-50'),
-	('Okay', 'Awarded to scores of 51-100'),
-	('Good', 'Awarded to scores of 101-150'),
-	('Nice', 'Awarded to scores of 151-200'),
-	('Great', 'Awarded to scores of 201-250'),
-	('Amazing', 'Awarded to scores of 251-300'),
-	('Excellent', 'Awarded to scores of 301-350'),
-	('Superb', 'Awarded to scores of 351-400'),
-	('Impossible', 'Awarded to scores of 401-450'),
-	('Unmatched', 'Awarded to scores of 451-500'),
-	('Godly', 'Awarded to scores of 500+ (did you cheat?)');
+	('Trash', 'Awarded to a score of 0', '#4A4A4A', 0, 0),
+	('Meh', 'Awarded to scores of 1-91', '#6B4E3D', 1, 91),
+	('Okay', 'Awarded to scores of 92-182', '#7A5A35', 92, 182),
+	('Good', 'Awarded to scores of 183-273', '#756B2A', 183, 273),
+	('Nice', 'Awarded to scores of 274-364', '#4A6B32', 274, 364),
+	('Great', 'Awarded to scores of 365-455', '#2E7048', 365, 455),
+	('Amazing', 'Awarded to scores of 456-546', '#1F6D73', 456, 546),
+	('Excellent', 'Awarded to scores of 547-637', '#285E8E', 547, 637),
+	('Superb', 'Awarded to scores of 638-728', '#4A4E9A', 638, 728),
+	('Impossible', 'Awarded to scores of 729-819', '#6A3F91', 729, 819),
+	('Unmatched', 'Awarded to scores of 820-910', '#843B75', 820, 910),
+	('Godly', 'Awarded to scores of 911-1000', '#9A3D45', 911, 1000);
 
 INSERT INTO "scores" (user_id, score, submission_date) 
 VALUES 

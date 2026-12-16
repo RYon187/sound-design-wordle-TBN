@@ -9,6 +9,8 @@ import React, {
 } from "react";
 
 import { authClient } from "./auth";
+import { applyTheme, resetTheme } from "./theme";
+import type { ThemeColors } from "./theme";
 
 export interface AuthUser {
   id: string;
@@ -20,7 +22,7 @@ export interface User {
   id: number;
   email: string;
   username: string;
-  role?: string;
+  isAdmin: boolean;
 }
 
 interface AuthContextType {
@@ -115,6 +117,46 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
     void refreshUser();
   }, [isPending, session?.user?.id, refreshUser]);
+
+  useEffect(() => {
+    const token = session?.session?.token;
+
+    if (!token) {
+      resetTheme();
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function loadUserTheme() {
+      try {
+        const response = await fetch(`${API_URL}/users/me/settings`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+
+        if (response.status === 404) {
+          resetTheme();
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error('Failed to load user theme');
+        }
+
+        const settings: ThemeColors = await response.json();
+        applyTheme(settings);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error('Error loading user theme:', error);
+          resetTheme();
+        }
+      }
+    }
+
+    void loadUserTheme();
+    return () => controller.abort();
+  }, [session?.session?.token]);
 
   const logout = async () => {
     await authClient.signOut();

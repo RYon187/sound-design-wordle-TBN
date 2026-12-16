@@ -15,8 +15,10 @@ CREATE TABLE "admins" (
 CREATE TABLE "themes" (
   "theme_id" SERIAL PRIMARY KEY,
   "name" varchar UNIQUE NOT NULL,
-  "primary_color" varchar(8) NOT NULL DEFAULT '525252',
-  "secondary_color" varchar(8) NOT NULL DEFAULT 'b6cdd6'
+  "background_color" varchar(7) NOT NULL DEFAULT '#131616',
+  "background_color_secondary" varchar(7) NOT NULL DEFAULT '#352335',
+  "primary_text" varchar(7) NOT NULL DEFAULT '#F8BFFF',
+  "primary_text_link" varchar(7) NOT NULL DEFAULT '#FF8FBE'
 );
 
 CREATE TABLE "user_settings" (
@@ -49,7 +51,23 @@ CREATE TABLE "user_displayed_medals" (
 CREATE TABLE "medals" (
   "medal_id" SERIAL PRIMARY KEY,
   "name" varchar NOT NULL,
-  "description" varchar
+  "description" varchar,
+  "color" varchar(7) NOT NULL DEFAULT '#555555',
+  "minimum_score" integer,
+  "maximum_score" integer,
+  CONSTRAINT medals_color_format
+    CHECK (color ~ '^#[0-9A-Fa-f]{6}$'),
+  CONSTRAINT medals_score_range_pair
+    CHECK ((minimum_score IS NULL) = (maximum_score IS NULL)),
+  CONSTRAINT medals_score_range_valid
+    CHECK (
+      minimum_score IS NULL
+      OR (
+        minimum_score >= 0
+        AND maximum_score >= minimum_score
+        AND maximum_score <= 1000
+      )
+    )
 );
 
 CREATE TABLE "score_medal_relations" (
@@ -225,5 +243,296 @@ AS $$
     FROM public.scores
     WHERE submission_date = p_date;
 $$;
+
+-- Call from the authenticated backend using the verified Neon auth user ID.
+CREATE OR REPLACE FUNCTION public.submit_score_with_medals(
+    p_auth_user_id text,
+    p_score numeric
+)
+RETURNS TABLE (
+    score_id integer,
+    submission_date date,
+    score integer,
+    medal_id integer,
+    medal_name varchar
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_user_id integer;
+    v_score integer;
+    v_score_id integer;
+    v_submission_date date;
+    v_matching_medal_count integer;
+    v_medal_id integer;
+    v_medal_name varchar;
+BEGIN
+    IF p_auth_user_id IS NULL OR LENGTH(TRIM(p_auth_user_id)) = 0 THEN
+        RAISE EXCEPTION 'Authenticated user ID is required'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF p_score IS NULL OR p_score < 0 OR p_score > 1000 THEN
+        RAISE EXCEPTION 'Score must be between 0 and 1000'
+            USING ERRCODE = '22023';
+    END IF;
+
+    v_score := ROUND(p_score)::integer;
+
+    SELECT u.user_id
+    INTO v_user_id
+    FROM public.users AS u
+    WHERE u.auth_user_id = p_auth_user_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No game profile found for this account'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    SELECT COUNT(*)::integer
+    INTO v_matching_medal_count
+    FROM public.medals AS m
+    WHERE m.minimum_score IS NOT NULL
+      AND v_score BETWEEN m.minimum_score AND m.maximum_score;
+
+    IF v_matching_medal_count <> 1 THEN
+        RAISE EXCEPTION
+            'Expected exactly one medal range for score %, found %',
+            v_score,
+            v_matching_medal_count;
+    END IF;
+
+    SELECT m.medal_id, m.name
+    INTO v_medal_id, v_medal_name
+    FROM public.medals AS m
+    WHERE m.minimum_score IS NOT NULL
+      AND v_score BETWEEN m.minimum_score AND m.maximum_score;
+
+    INSERT INTO public.scores AS inserted_score (
+        user_id,
+        score,
+        submission_date
+    )
+    VALUES (v_user_id, v_score, CURRENT_DATE)
+    RETURNING inserted_score.score_id, inserted_score.submission_date
+    INTO v_score_id, v_submission_date;
+
+    INSERT INTO public.score_medal_relations (score_id, medal_id)
+    VALUES (v_score_id, v_medal_id);
+
+    INSERT INTO public.user_medal_counts AS current_medal_count (
+        user_id,
+        medal_id,
+        count
+    )
+    VALUES (v_user_id, v_medal_id, 1)
+    ON CONFLICT ON CONSTRAINT user_medal_counts_pkey
+    DO UPDATE SET count = current_medal_count.count + 1;
+
+    RETURN QUERY
+    SELECT
+        v_score_id,
+        v_submission_date,
+        v_score,
+        v_medal_id,
+        v_medal_name;
+END;
+$$;
+
+BEGIN;
+
+ALTER TABLE public.medals
+    ADD COLUMN IF NOT EXISTS minimum_score integer,
+    ADD COLUMN IF NOT EXISTS maximum_score integer;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'medals_score_range_pair'
+          AND conrelid = 'public.medals'::regclass
+    ) THEN
+        ALTER TABLE public.medals
+            ADD CONSTRAINT medals_score_range_pair
+            CHECK ((minimum_score IS NULL) = (maximum_score IS NULL));
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'medals_score_range_valid'
+          AND conrelid = 'public.medals'::regclass
+    ) THEN
+        ALTER TABLE public.medals
+            ADD CONSTRAINT medals_score_range_valid
+            CHECK (
+                minimum_score IS NULL
+                OR (
+                    minimum_score >= 0
+                    AND maximum_score >= minimum_score
+                    AND maximum_score <= 1000
+                )
+            );
+    END IF;
+END;
+$$;
+
+UPDATE public.medals
+SET
+    minimum_score = CASE name
+        WHEN 'Trash' THEN 0
+        WHEN 'Meh' THEN 1
+        WHEN 'Okay' THEN 92
+        WHEN 'Good' THEN 183
+        WHEN 'Nice' THEN 274
+        WHEN 'Great' THEN 365
+        WHEN 'Amazing' THEN 456
+        WHEN 'Excellent' THEN 547
+        WHEN 'Superb' THEN 638
+        WHEN 'Impossible' THEN 729
+        WHEN 'Unmatched' THEN 820
+        WHEN 'Godly' THEN 911
+    END,
+    maximum_score = CASE name
+        WHEN 'Trash' THEN 0
+        WHEN 'Meh' THEN 91
+        WHEN 'Okay' THEN 182
+        WHEN 'Good' THEN 273
+        WHEN 'Nice' THEN 364
+        WHEN 'Great' THEN 455
+        WHEN 'Amazing' THEN 546
+        WHEN 'Excellent' THEN 637
+        WHEN 'Superb' THEN 728
+        WHEN 'Impossible' THEN 819
+        WHEN 'Unmatched' THEN 910
+        WHEN 'Godly' THEN 1000
+    END,
+    description = CASE name
+        WHEN 'Trash' THEN 'Awarded to a score of 0'
+        WHEN 'Meh' THEN 'Awarded to scores of 1-91'
+        WHEN 'Okay' THEN 'Awarded to scores of 92-182'
+        WHEN 'Good' THEN 'Awarded to scores of 183-273'
+        WHEN 'Nice' THEN 'Awarded to scores of 274-364'
+        WHEN 'Great' THEN 'Awarded to scores of 365-455'
+        WHEN 'Amazing' THEN 'Awarded to scores of 456-546'
+        WHEN 'Excellent' THEN 'Awarded to scores of 547-637'
+        WHEN 'Superb' THEN 'Awarded to scores of 638-728'
+        WHEN 'Impossible' THEN 'Awarded to scores of 729-819'
+        WHEN 'Unmatched' THEN 'Awarded to scores of 820-910'
+        WHEN 'Godly' THEN 'Awarded to scores of 911-1000'
+    END
+WHERE name IN (
+    'Trash',
+    'Meh',
+    'Okay',
+    'Good',
+    'Nice',
+    'Great',
+    'Amazing',
+    'Excellent',
+    'Superb',
+    'Impossible',
+    'Unmatched',
+    'Godly'
+);
+
+CREATE OR REPLACE FUNCTION public.submit_score_with_medals(
+    p_auth_user_id text,
+    p_score numeric
+)
+RETURNS TABLE (
+    score_id integer,
+    submission_date date,
+    score integer,
+    medal_id integer,
+    medal_name varchar
+)
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_user_id integer;
+    v_score integer;
+    v_score_id integer;
+    v_submission_date date;
+    v_matching_medal_count integer;
+    v_medal_id integer;
+    v_medal_name varchar;
+BEGIN
+    IF p_auth_user_id IS NULL OR LENGTH(TRIM(p_auth_user_id)) = 0 THEN
+        RAISE EXCEPTION 'Authenticated user ID is required'
+            USING ERRCODE = '22023';
+    END IF;
+
+    IF p_score IS NULL OR p_score < 0 OR p_score > 1000 THEN
+        RAISE EXCEPTION 'Score must be between 0 and 1000'
+            USING ERRCODE = '22023';
+    END IF;
+
+    v_score := ROUND(p_score)::integer;
+
+    SELECT u.user_id
+    INTO v_user_id
+    FROM public.users AS u
+    WHERE u.auth_user_id = p_auth_user_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'No game profile found for this account'
+            USING ERRCODE = 'P0002';
+    END IF;
+
+    SELECT COUNT(*)::integer
+    INTO v_matching_medal_count
+    FROM public.medals AS m
+    WHERE m.minimum_score IS NOT NULL
+      AND v_score BETWEEN m.minimum_score AND m.maximum_score;
+
+    IF v_matching_medal_count <> 1 THEN
+        RAISE EXCEPTION
+            'Expected exactly one medal range for score %, found %',
+            v_score,
+            v_matching_medal_count;
+    END IF;
+
+    SELECT m.medal_id, m.name
+    INTO v_medal_id, v_medal_name
+    FROM public.medals AS m
+    WHERE m.minimum_score IS NOT NULL
+      AND v_score BETWEEN m.minimum_score AND m.maximum_score;
+
+    INSERT INTO public.scores AS inserted_score (
+        user_id,
+        score,
+        submission_date
+    )
+    VALUES (v_user_id, v_score, CURRENT_DATE)
+    RETURNING inserted_score.score_id, inserted_score.submission_date
+    INTO v_score_id, v_submission_date;
+
+    INSERT INTO public.score_medal_relations (score_id, medal_id)
+    VALUES (v_score_id, v_medal_id);
+
+    INSERT INTO public.user_medal_counts AS current_medal_count (
+        user_id,
+        medal_id,
+        count
+    )
+    VALUES (v_user_id, v_medal_id, 1)
+    ON CONFLICT ON CONSTRAINT user_medal_counts_pkey
+    DO UPDATE SET count = current_medal_count.count + 1;
+
+    RETURN QUERY
+    SELECT
+        v_score_id,
+        v_submission_date,
+        v_score,
+        v_medal_id,
+        v_medal_name;
+END;
+$$;
+
+COMMIT;
+
+
 
 COMMIT;

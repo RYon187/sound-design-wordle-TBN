@@ -25,6 +25,18 @@ export const ProtectedRoute = () => {
     : <Navigate to="/login" replace />;
 };
 
+export const AdminRoute = () => {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <p>Checking admin access...</p>;
+  }
+
+  return user?.isAdmin
+    ? <Outlet />
+    : <Navigate to="/" replace />;
+};
+
 function App() {
   return (
     <AuthProvider>
@@ -39,7 +51,9 @@ function App() {
           <Route path="/profile" element={<Profile />} />
 
           <Route element={<ProtectedRoute />}>
-            <Route path="/dev" element={<Dev />} />
+            <Route element={<AdminRoute />}>
+              <Route path="/dev" element={<Dev />} />
+            </Route>
           </Route>
         </Routes>
       </BrowserRouter>

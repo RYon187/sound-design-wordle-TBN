@@ -10,7 +10,7 @@ import { WigglyText } from '../wiggly_text';
 interface ProfileInfo {
   user_id: number;
   username: string;
-  medals: MedalInfo[];
+  medals?: MedalInfo[];
   stats?: ProfileStats;
 }
 
@@ -53,7 +53,23 @@ interface UserSettings extends ThemeColors {
   themes: ThemeOption[];
 }
 
-function MedalsDisplay({ medals }: { medals: MedalInfo[] }) {
+function MedalsDisplay({ medals }: { medals?: MedalInfo[] }) {
+  if (!medals) {
+    return (
+      <section className="medals-panel" aria-label="Medals">
+        <p>Medals are currently unavailable.</p>
+      </section>
+    );
+  }
+
+  if (medals.length === 0) {
+    return (
+      <section className="medals-panel" aria-label="Medals">
+        <p>No medals earned yet.</p>
+      </section>
+    );
+  }
+
   return (
     <section className="medals-panel" aria-label="Medals">
       {medals.slice(0, 3).map((medal) => (

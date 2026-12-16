@@ -1,5 +1,4 @@
 import { StrictMode, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { WigglyText } from '../wiggly_text';
 import { AudioPlayer } from '../audio/audio_player';
 import { runAudioPipeline, type AudioPipelineResult } from '../audio/audio_handler';
@@ -346,13 +345,8 @@ function Game() {
     const file = input.files?.[0];
     if (!file) return;
 
-    if (authUser && !user) {
-      setUploadError('Sign in and finish account setup before submitting a score.');
-      input.value = '';
-      return;
-    }
-
     const authUserId = authUser?.id ?? null;
+    const canSaveScore = authUser !== null && user !== null;
     const extension = file.name.split('.').pop()?.toLowerCase();
     if (extension !== 'wav' && extension !== 'mp3') {
       setUploadError('Choose a .wav or .mp3 file.');
@@ -365,7 +359,7 @@ function Game() {
 
     try {
       const analysis = await runAudioPipeline(testAudioUrl, file);
-      if (authUserId === null) {
+      if (!canSaveScore || authUserId === null) {
         setGuestResult(analysis);
         return;
       }
@@ -409,7 +403,9 @@ function Game() {
     }
   };
 
-  const currentScoreLookup = authUser && dailyScoreLookup?.authUserId === authUser.id
+  const canSaveScore = authUser !== null && user !== null;
+  const currentScoreLookup = canSaveScore && authUser &&
+    dailyScoreLookup?.authUserId === authUser.id
     ? dailyScoreLookup
     : null;
 
@@ -427,13 +423,9 @@ function Game() {
         </a>
         {authLoading ? (
           <p>Checking your account...</p>
-        ) : authUser && !user ? (
-          <p className="game-auth-message">
-            Finish setting up your account before submitting a score. <Link to="/login">Continue setup</Link>
-          </p>
-        ) : authUser && !currentScoreLookup ? (
+        ) : canSaveScore && !currentScoreLookup ? (
           <p>Checking whether you have played today...</p>
-        ) : authUser && currentScoreLookup?.status === 'error' ? (
+        ) : canSaveScore && currentScoreLookup?.status === 'error' ? (
           <div className="game-score-error">
             <p role="alert">{currentScoreLookup.error}</p>
             <button
@@ -446,7 +438,7 @@ function Game() {
               Retry
             </button>
           </div>
-        ) : authUser && currentScoreLookup?.status === 'found' ? (
+        ) : canSaveScore && currentScoreLookup?.status === 'found' ? (
           <SubmissionScorePanel
             score={currentScoreLookup.score}
             breakdown={currentScoreLookup.breakdown}
@@ -455,7 +447,7 @@ function Game() {
             isLoadingMedals={isLoadingMedals}
             medalLoadError={medalLoadError}
           />
-        ) : !authUser && guestResult ? (
+        ) : !canSaveScore && guestResult ? (
           <SubmissionScorePanel
             score={Math.round(guestResult.cumulativeScore)}
             breakdown={guestResult}
@@ -481,7 +473,7 @@ function Game() {
               onClick={() => fileInputRef.current?.click()}
             >
               {isAnalyzing
-                ? authUser
+                ? canSaveScore
                   ? 'ANALYZING & SAVING...'
                   : 'ANALYZING...'
                 : 'UPLOAD SUBMISSION'}

@@ -3,16 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "./auth_context";
 
 export const Navbar = () => {
-  // const { authUser, loading, logout } = useAuth();
-
-  const { authUser, user, loading, profileError } = useAuth();
-
-  console.log({
-    authUser,
-    user,
-    loading,
-    profileError,
-  });
+  const { authUser, user, loading } = useAuth();
 
   return (
     <nav className="navbar">
@@ -29,9 +20,13 @@ export const Navbar = () => {
         {loading ? (
           <span>Loading...</span>
         ) : authUser ? (
-          <Link className="nav-username" to="/profile">
-            {user?.username}
-          </Link>
+          user ? (
+            <Link className="nav-username" to="/profile">
+              {user.username}
+            </Link>
+          ) : (
+            <Link to="/login">Complete setup</Link>
+          )
         ) : (
           <Link to="/login">Sign In</Link>
         )}

@@ -55,3 +55,7 @@ There's no download needed as it's being hosted online. Just visit [www.sound-de
 (note that there is one difference that is not shown in this visualization, which is the fact that I'm using Neon's BetterAuth package that creates separate authentication tables. I'm using the auth.user table, which is connected to public.users, though that link is not shown above)
 
 # Issues and Planned Work
+
+While there aren't any outstanding issues, I definitely want to work on the layout of some things, add more statistics, and make the front-end more lively/stylized. I also plan on adding more audio-comparison metrics to the audio-similarity and scoring pipeline, as right now it feels a little too basic/unrewarding. Perhaps one issue is storing the audio files in BLOBS rather than through links to other storage locations. After a while, this would exceed the 1GB limit I have in Neon (unless I delete past audio files), which would mean I have to pay or migrate.
+
+I also want to add more medals (and more varieties, not just on scoring), and improve the dev panel to include more sophisticated and useful stats. Other than that, I'm pretty happy with where it sits.

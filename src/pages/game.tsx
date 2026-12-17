@@ -4,7 +4,6 @@ import { AudioPlayer } from '../audio/audio_player';
 import { runAudioPipeline, type AudioPipelineResult } from '../audio/audio_handler';
 import { authClient } from '../auth';
 import { useAuth } from '../auth_context';
-import testAudioUrl from '../audio/test_audio.wav';
 
 import '../style.css'
 
@@ -24,6 +23,11 @@ interface SavedSubmission {
   scoreId: number;
   score: number;
   medalIds: number[];
+}
+
+interface ScheduledAudio {
+  url: string;
+  fileName: string;
 }
 
 type DailyScoreLookup =
@@ -259,8 +263,74 @@ function Game() {
   const [medals, setMedals] = useState<MedalDefinition[] | null>(null);
   const [isLoadingMedals, setIsLoadingMedals] = useState(true);
   const [medalLoadError, setMedalLoadError] = useState<string | null>(null);
+  const [scheduledAudio, setScheduledAudio] = useState<ScheduledAudio | null>(null);
+  const [isLoadingScheduledAudio, setIsLoadingScheduledAudio] = useState(true);
+  const [scheduledAudioError, setScheduledAudioError] = useState<string | null>(null);
   const currentAuthUserId = authUser?.id ?? null;
   const currentGameUserId = user?.id ?? null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let audioUrl: string | null = null;
+
+    async function loadScheduledAudio() {
+      try {
+        const response = await fetch(`${API_URL}/scheduled-audio`, {
+          signal: controller.signal,
+        });
+        if (response.status === 404) {
+          throw new Error('No scheduled audio is available yet.');
+        }
+        if (!response.ok) {
+          throw new Error(`Failed to load scheduled audio (${response.status})`);
+        }
+
+        const contentType = (response.headers.get('content-type') ?? '')
+          .split(';')[0]
+          .trim()
+          .toLowerCase();
+        const fileExtension = contentType === 'audio/mpeg'
+          ? 'mp3'
+          : contentType === 'audio/wav'
+            ? 'wav'
+            : null;
+        if (!fileExtension) {
+          throw new Error('The scheduled audio has an unsupported format.');
+        }
+
+        const audioBlob = await response.blob();
+        audioUrl = URL.createObjectURL(audioBlob);
+        if (controller.signal.aborted) {
+          URL.revokeObjectURL(audioUrl);
+          audioUrl = null;
+          return;
+        }
+
+        setScheduledAudio({
+          url: audioUrl,
+          fileName: `scheduled-audio.${fileExtension}`,
+        });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setScheduledAudioError(
+            error instanceof Error ? error.message : 'Failed to load scheduled audio.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingScheduledAudio(false);
+        }
+      }
+    }
+
+    void loadScheduledAudio();
+    return () => {
+      controller.abort();
+      if (audioUrl) {
+        URL.revokeObjectURL(audioUrl);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (authLoading || currentAuthUserId === null || currentGameUserId === null) return;
@@ -353,12 +423,17 @@ function Game() {
       input.value = '';
       return;
     }
+    if (!scheduledAudio) {
+      setUploadError('Scheduled audio is not available.');
+      input.value = '';
+      return;
+    }
 
     setUploadError(null);
     setIsAnalyzing(true);
 
     try {
-      const analysis = await runAudioPipeline(testAudioUrl, file);
+      const analysis = await runAudioPipeline(scheduledAudio.url, file);
       if (!canSaveScore || authUserId === null) {
         setGuestResult(analysis);
         return;
@@ -413,14 +488,24 @@ function Game() {
     <StrictMode>
       <main className = "game-page">
         <Card content = "SOUND DESIGNDLE" />
-        <AudioPlayer src={testAudioUrl} />
-        <a
-          className="download-sound-button"
-          href={testAudioUrl}
-          download="test_audio.wav"
-        >
-          DOWNLOAD SOUND
-        </a>
+        {scheduledAudio ? (
+          <>
+            <AudioPlayer src={scheduledAudio.url} />
+            <a
+              className="download-sound-button"
+              href={scheduledAudio.url}
+              download={scheduledAudio.fileName}
+            >
+              DOWNLOAD SOUND
+            </a>
+          </>
+        ) : (
+          <p role={scheduledAudioError ? 'alert' : 'status'}>
+            {isLoadingScheduledAudio
+              ? 'Loading scheduled audio...'
+              : scheduledAudioError ?? 'Scheduled audio is unavailable.'}
+          </p>
+        )}
         {authLoading ? (
           <p>Checking your account...</p>
         ) : canSaveScore && !currentScoreLookup ? (
@@ -457,6 +542,12 @@ function Game() {
             isLoadingMedals={isLoadingMedals}
             medalLoadError={medalLoadError}
           />
+        ) : isLoadingScheduledAudio ? (
+          <p>Loading scheduled audio...</p>
+        ) : !scheduledAudio ? (
+          <p className="upload-submission-error" role="alert">
+            {scheduledAudioError ?? 'Scheduled audio is unavailable.'}
+          </p>
         ) : (
           <>
             <input

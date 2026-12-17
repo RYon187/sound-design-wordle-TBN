@@ -627,6 +627,73 @@ app.get('/users/:id/profile', async (req, res) => {
     }
 });
 
+function getScheduledAudioContentType(audioData) {
+    const header = audioData.toString('ascii', 0, 4);
+    const waveFormat = audioData.toString('ascii', 8, 12);
+
+    if (['RIFF', 'RF64', 'RIFX'].includes(header) && waveFormat === 'WAVE') {
+        return 'audio/wav';
+    }
+
+    if (audioData.toString('ascii', 0, 3) === 'ID3') {
+        return 'audio/mpeg';
+    }
+
+    if (
+        audioData.length >= 4 &&
+        audioData[0] === 0xff &&
+        (audioData[1] & 0xe0) === 0xe0 &&
+        ((audioData[1] >> 1) & 0x03) !== 0 &&
+        ((audioData[1] >> 3) & 0x03) !== 0x01
+    ) {
+        return 'audio/mpeg';
+    }
+
+    return null;
+}
+
+// GET the audio scheduled for today, falling back to the latest earlier audio
+app.get('/scheduled-audio', async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT audio_data
+             FROM public.scheduled_audio
+             WHERE scheduled_date <= CURRENT_DATE
+               AND audio_data IS NOT NULL
+             ORDER BY scheduled_date DESC
+             LIMIT 1`
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                error: 'No scheduled audio is available'
+            });
+        }
+
+        const audioData = result.rows[0].audio_data;
+        const contentType = getScheduledAudioContentType(audioData);
+        if (!contentType) {
+            return res.status(500).json({
+                error: 'The scheduled audio is not a supported WAV or MP3 file'
+            });
+        }
+
+        const extension = contentType === 'audio/mpeg' ? 'mp3' : 'wav';
+        res.set({
+            'Content-Type': contentType,
+            'Content-Disposition': `inline; filename="scheduled-audio.${extension}"`,
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff'
+        });
+        res.send(audioData);
+    } catch (error) {
+        console.error('Error fetching scheduled audio:', error.message);
+        res.status(500).json({
+            error: 'Failed to retrieve scheduled audio'
+        });
+    }
+});
+
 // GET medal definitions used by the game UI
 app.get('/medals', async (req, res) => {
     try {

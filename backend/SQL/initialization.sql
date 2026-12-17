@@ -36,7 +36,8 @@ CREATE TABLE "scores" (
 
 CREATE TABLE "scheduled_audio" (
   "scheduled_date" date PRIMARY KEY DEFAULT CURRENT_DATE,
-  "link" varchar NOT NULL,
+  "audio_data" BYTEA,
+  "link" varchar,
   "uploaded_by" integer,
   "created_on" timestamptz DEFAULT CURRENT_TIMESTAMP
 );
